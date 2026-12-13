@@ -4,20 +4,21 @@
 D2RL_PLUGIN_MANIFEST_RESOURCE_ID RCDATA { D2RL_PLUGIN_RESOURCE_DWORD(D2RL_PLUGIN_ABI_VERSION) }
 
 1 VERSIONINFO
-FILEVERSION 1,1,40,0
-PRODUCTVERSION 1,1,40,0
+FILEVERSION 1,2,1,0
+PRODUCTVERSION 1,2,1,0
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "CompanyName", "MadMike"
+      VALUE "Author", "MadMike"
       VALUE "FileDescription", "Editable notes for Shared stash pages."
-      VALUE "FileVersion", "1.1.40"
+      VALUE "FileVersion", "1.2.1"
       VALUE "InternalName", "shared-stash-page-text"
       VALUE "OriginalFilename", "d2rl-shared-stash-page-text.dll"
       VALUE "ProductName", "Shared Stash Page Text"
-      VALUE "ProductVersion", "1.1.40"
+      VALUE "ProductVersion", "1.2.1"
     END
   END
   BLOCK "VarFileInfo"

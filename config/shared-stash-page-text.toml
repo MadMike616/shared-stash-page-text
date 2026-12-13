@@ -4026,3 +4026,6 @@ color = "#F0F0F0"
 [pages.1000]
 text = ""
 color = "#F0F0F0"
+
+[iht]
+exclude = false

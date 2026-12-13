@@ -6,41 +6,46 @@
 |---|---|
 | Plugin name | Shared Stash Page Text |
 | Plugin ID | shared-stash-page-text |
-| Release version | 1.1.40 |
-| Inventory updated | 2026-11-27 |
-| Source revision | v1.1.40 release source |
-| D2R build(s) audited | Not validated during this source audit |
-| D2RLoader SDK / Plugin ABI | PluginSDK 0.4.0 / Plugin ABI 4 |
+| Release version | 1.2.1 |
+| Inventory updated | 2026-12-13 |
+| Source revision | v1.2.1 release source |
+| D2R build(s) audited | 3.4.95032 / D2RLoader 1.4.1; in-game behavior confirmed |
+| D2RLoader SDK / Plugin ABI | SDK 0.5.0 at 8d6bf3633554800f0f870d9ae84fc1935ce223a3 / ABI 5 |
 | Audit status | Complete |
 
 ## Scope and method
 
-Inspected `src/plugin.cpp`, `src/plugin.rc`, `CMakeLists.txt`, and `README.md` in the v1.1.40 release source. Counted the plugin's native inline hook installation sites and Win32 window-procedure and input/message hooks. Calls to native stash and text helpers are not hook sites. The native renderer initialization is deferred until the first stash UI sync, allowing other plugins to validate their native targets before this plugin installs its preferred `DrawStyledText` hook. `BankPanel::Draw` remains a fallback only.
-
-Numeric native addresses are RVAs. `InitializeNativeRenderer` validates expected instruction bytes before installing either native hook. The `DrawStyledText` hook is also gated on expected bytes for the widget, text measurement, style, and filled-rectangle helpers. Win32 hooks are installed only while the native editor is initialized and are removed or restored during teardown.
+Inspected all compiled source: src/plugin.cpp, src/notes_input.inc, src/notes_native_padding.inc, src/notes_line_height.inc, src/notes_character_bridge.inc, src/notes_custom_color.inc, src/notes_color_picker.inc and src/plugin.rc, plus CMake/config metadata. Complete interception-site audit. Only intended startup/error logging remains; no temporary native diagnostic detours or verbose state dumps are compiled. Ordinary SDK callbacks are not counted as hooks.
 
 ## Hook sites
 
 | Site ID | Type | Target | Address / identifier | Operation | Guard / validation | Source reference | Notes |
 |---|---|---|---|---|---|---|---|
-| H-01 | Inline | D2R `DrawStyledText` | RVA 0x0902E20 | Installs `NativeDrawStyledText` through `InstallInlineHook` after the first stash UI sync | Exact 32-byte prologue checked; required widget, style, measure, and rectangle helper signatures also checked | `src/plugin.cpp` — `SyncPanelUi`, `InitializeNativeRenderer` | Primary renderer hook; note is drawn after the Shared page label. Deferred so other plugins can complete signature checks first. |
-| H-02 | Inline | D2R `BankPanel::Draw` | RVA 0x023AA60 | Installs `NativeBankPanelDraw` through `InstallInlineHook` | Exact 17-byte prologue checked; attempted only if H-01 cannot be installed | `src/plugin.cpp` — `InitializeNativeRenderer` | Fallback renderer hook; same target as Pyre Stash Search if the primary hook is unavailable. |
-| H-03 | Win32 input-message | D2R host window procedure (`GWLP_WNDPROC`) | Dynamic: `HostWindow` | Subclasses with `HostWindowProc` using `SetWindowLongPtrW` | Host window and previous procedure must be valid; restores the saved procedure on teardown if the plugin procedure is still installed | `src/plugin.cpp` — `CreateNativeEditor`, `DestroyNativeEditor`, `HostWindowProc` | Installed for native editor input handling. |
-| H-04 | Win32 input-message | Plugin overlay window procedure (`GWLP_WNDPROC`) | Dynamic: `OverlayWindow` | Subclasses with `OverlayWindowProc` using `SetWindowLongPtrW` | Plugin-owned window; setup failure and teardown restore the saved procedure | `src/plugin.cpp` — `CreateNativeEditor`, `DestroyNativeEditor`, `OverlayWindowProc` | Top-level note overlay. |
-| H-05 | Win32 input-message | Plugin editor window procedure (`GWLP_WNDPROC`) | Dynamic: `EditorWindow` | Subclasses with `NativeEditorWindowProc` using `SetWindowLongPtrW` | Plugin-owned edit control; setup failure and teardown restore the saved procedure | `src/plugin.cpp` — `CreateNativeEditor`, `DestroyNativeEditor`, `NativeEditorWindowProc` | Native text input control. |
-| H-06 | Win32 input-message | D2R host window thread message queue (`WH_GETMESSAGE`) | N/A | Installs `NativeMessageHook` with `SetWindowsHookExW` | Requires resolved host window thread ID; unhooked during editor teardown | `src/plugin.cpp` — `CreateNativeEditor`, `DestroyNativeEditor`, `NativeMessageHook` | Thread-scoped message hook. |
-| H-07 | Win32 input-message | Low-level keyboard input (`WH_KEYBOARD_LL`) | N/A | Installs `NativeKeyboardHook` with `SetWindowsHookExW` | Installs from a dedicated hook thread while the native editor exists; unhooked when the editor is destroyed | `src/plugin.cpp` — `NativeKeyboardHookThread`, `StartNativeKeyboardHook`, `StopNativeKeyboardHook` | OS-level low-level keyboard hook. |
+| H-01 | Win32 input-message | WH_GETMESSAGE on the host window thread | N/A | Observe note clicks/right-clicks, picker swatches/sliders and Escape; translate armed note character keys once; queue UTF-16 characters or paste for native UI insertion | Current-process visible Unicode host window; exact HWND/foreground; HC_ACTION with PM_REMOVE; note hit bounds, native focus and armed page/handle generation | src/notes_character_bridge.inc: NoteBridgeMessageHook / HandleNoteBridgeMessage | Calls CallNextHookEx. No global keyboard hook, WNDPROC replacement, hidden EDIT, native detour or custom caret. |
 
 ## Known collision overlaps
 
 | Other plugin | Shared target | Relationship | Evidence / notes |
 |---|---|---|---|
-| Pyre Stash Search | BankPanel::Draw, RVA 0x23AA60 | Same entry / fallback-only overlap | Notes now delays renderer initialization until the stash UI is loaded, allowing Pyre Stash Search 1.3.1+rev.1 to install first. Notes targets this same entry only if its preferred `DrawStyledText` hook cannot be installed; coexistence was confirmed in user testing. |
-| Pyre Stash Search | WH_KEYBOARD_LL | Possible shared OS hook chain | Both sources install a low-level keyboard hook. |
-| Quest Reward Reset | WH_GETMESSAGE on the D2R host thread | Possible shared thread message-hook chain | Both sources install `WH_GETMESSAGE`; runtime overlap depends on the host thread. |
+| Quest Reward Reset | Host thread WH_GETMESSAGE chain | Shared Windows message channel | quest-reward-reset-plugin/src/plugin.cpp installs WH_GETMESSAGE and calls CallNextHookEx; notes consumes only its note/picker-scoped input. |
+| Pyre Stash Search | Keyboard input path | Possible shared input channel, different hook target | pyre-stashsearch/src/plugin.cpp uses WH_KEYBOARD_LL and forwards only when its own search editor is active. Notes disarms on outside clicks. |
+
+These are source-supported channel overlaps, not a compatibility guarantee. Unavailable third-party sources remain unknown.
 
 ## Audit notes
 
-This is a source-level hook inventory; the D2R build and live hook installation were not independently validated as part of this source audit. Hook targets are unchanged from v0.1.39; v1.1.40 defers renderer hook installation until the stash UI has loaded. User testing confirmed coexistence with Pyre Stash Search 1.3.1+rev.1.
+Three native stash helpers are read-only calls, not hook sites: FindStockPanel RVA 0x846190, GetBankTab RVA 0x23AF50 and GetPreviousSeason RVA 0x23B910. Their checks plus visibility/page witnesses at 0x23A62B, 0x23AEF9 and 0x23AE48 are unchanged.
 
-Release 1.1.40 review: no native hook, patch, vtable, or OS input/message hook targets changed. Existing validation limits remain applicable.
+Thirteen additional expected-byte witnesses validate owned native input access: PanelManager load 0x8461A3 (global 0x3440170); child-array/count 0x854767; parent 0x854780; input vtable reference 0x886CA8 (vtable 0x1D77A60); margin initialization 0x886F2C; margin resolution reset 0x88B0F1; text measurement 0x903CD0; ancestor scale/parent 0x1E6759; font selection 0x903050; insertion font field 0x887B4E; native insertion 0x887B30; selection byte-range writes 0x88820C; and enabled-color cache selection/copy 0x88EA31. Ordinary native functions are called, never replaced. Validate names, unique direct-child ownership, native type, bounds, known margins, byte length and selection ranges at use; faults fail closed.
+
+Only owned input padding fields 0x73C, 0x75C and 0x770 (16 bytes each), plus custom input current/cache RGBA fields 0x660 and 0x70C (16 bytes each), are written directly. Color writes require exact panel/child ownership, native input vtable and validated 0–255 channel values. The root/background/input rectangles, text and event bindings use SDK UI-thread services. Native insertion runs only from UI callbacks after rechecking native focus, bound page/handle and queued generation. The Windows hook queues text without touching native UI. Queued characters are drained before native UI messages change focus; stale owners/pages are rejected. No note contents are logged.
+
+TranslateMessage handles normal keyboard layout/dead-key translation. Handled character keys are changed to WM_NULL to avoid a second host translation. Backspace, arrows, Home/End and native selection shortcuts pass through. Unicode character messages and explicit Ctrl+V paste feed the native editor with UTF-8 byte-boundary limits. Outside clicks, system/function/console shortcuts and focus loss release capture; another note click is required to arm it. Hook cleanup stops capture, removes the Windows hook and waits for active callbacks.
+
+Native line measurement uses the actual style/ancestor scale and temporarily selects/restores the same font used by native insertion. SDK rectangle updates preserve the configured center and click bounds while reserving enough integer pixel height. Measure on open/rebind/viewport change, not unchanged frames. Existing notes/configuration, IHT metadata and stored geometry are preserved.
+
+164 headless checks cover the missing-character bridge path, translation once, native insertion notifications, middle caret/selection replacement, Unicode pairs and byte limits, paste, focus/page rejection, shortcut release, queued edits before focus changes, scale rounding, viewport changes and existing save/input lifecycle. Additional checks cover right-click from a defocused note, presets, RGB sliders, Apply/Cancel, custom color writes, page/stash cancellation, stale commands, persistence retry, IHT choice preservation and Escape behavior. User confirmed the final notes plugin works correctly, including the picker and its hover isolation. The 164 headless checks also cover clipboard and persistence paths. No temporary diagnostic hooks/logging are present.
+
+The picker uses its own SDK panel/resources. SDK screen rectangles drive both its overlay gradient rendering and click/drag hitboxes. Passive decoration is disabled after native open; only Apply/Cancel retain native button input. No additional native or Windows hook sites are added.
+
+1.2.1 keeps all hook sites and nineteen native access contracts unchanged. The picker root is now the native Modal subclass of Panel, with drawTint disabled and the native modal priority retained. Native modal lifetime provides hover/focus isolation; no tooltip hook, foreign widget mutation, or mouse-coordinate spoofing is used. Button rect scale applies to both artwork and SDK-reported hit bounds. Captured 1.4.1 Modal RTTI registers Panel as its base; drawTint is checked by Modal::Draw. Native modal hover behavior was confirmed in-game.

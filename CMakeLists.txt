@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.29)
 
-project(SharedStashPageText VERSION 1.1.40 LANGUAGES CXX RC)
+project(SharedStashPageText VERSION 1.2.1 LANGUAGES CXX RC)
 
 include(FetchContent)
 
@@ -9,7 +9,7 @@ set(D2RLPLUGIN_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(
     D2RLoaderPluginSDK
     GIT_REPOSITORY https://github.com/D2RLoader/PluginSDK.git
-    GIT_TAG 03a5af9e0feb3f95f95e148e330e01f6635950df
+    GIT_TAG 8d6bf3633554800f0f870d9ae84fc1935ce223a3
     GIT_PROGRESS TRUE
 )
 FetchContent_MakeAvailable(D2RLoaderPluginSDK)
@@ -18,7 +18,7 @@ add_library(shared_stash_page_text SHARED
     src/plugin.cpp
     src/plugin.rc
 )
-target_link_libraries(shared_stash_page_text PRIVATE D2RLPlugin::D2RLPlugin user32 gdi32)
+target_link_libraries(shared_stash_page_text PRIVATE D2RLPlugin::D2RLPlugin user32)
 target_compile_features(shared_stash_page_text PRIVATE cxx_std_20)
 target_compile_definitions(shared_stash_page_text PRIVATE
     WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE
