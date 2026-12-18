@@ -80,3 +80,7 @@ The `tests/` directory contains the 164-check headless suite. Compile `tests/not
 Thanks to PyreFly for the StashSearch reference and insight into native text input and tooltip layering. Available under the [MIT License](LICENSE).
 
 If you redistribute this plugin or a modified version, credit to **MadMike** in your README or release description is appreciated. This credit is optional under the MIT License and is not an additional license condition. MIT's copyright and license notice requirements still apply.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for release history.

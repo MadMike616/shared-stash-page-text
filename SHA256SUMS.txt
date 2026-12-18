@@ -1,3 +1,0 @@
-eb26fc52f6b2b3b32a6b27a208c23a4d23edbc699e05d83020af3b661db8e434  d2rl-shared-stash-page-text.dll
-817fedf1ebb9e8fa9e423394b82ac15a7f3d897d1924c699df06851f8ea53bce  shared-stash-page-text-1.2.1.zip
-77b7eaa63230250bd2e1955aaffabc19928a8cc73c00ad2c1ec3c330cf40fc6e  HOOK_INVENTORY.md
